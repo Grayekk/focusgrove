@@ -1,7 +1,6 @@
 # FocusGrove - instalacja od zera jedna komenda (Windows, bez uprawnien administratora):
 #   powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://grayekk.github.io/focusgrove/instaluj.ps1 | iex"
-# Instaluje: widzet przy zegarze (uruchamia sie z Windows), wtyczke do przegladarki (folder do wczytania)
-# i obsluge logowania. Ten sam skrypt instaluje aktualizacje (widzet uruchamia go po kliknieciu "Zainstaluj").
+# Instaluje: widzet przy zegarze (uruchamia sie z Windows) i obsluge logowania. Ten sam skrypt instaluje aktualizacje (widzet uruchamia go po kliknieciu "Zainstaluj").
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -13,7 +12,7 @@ $dir = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'FocusGrove'   # 
 $old = Join-Path $env:LOCALAPPDATA 'FocusGrove'                                   # poprzednie miejsce instalacji
 if ($env:FG_ROOT) { $dir = $env:FG_ROOT }        # tylko testy
 $noreg = $env:FG_NOREG -eq '1'                   # tylko testy: bez rejestru i bez uruchamiania
-$ext = Join-Path $dir 'extension'
+$ext = Join-Path $dir 'extension'   # stara wtyczka (juz nieuzywana) - usuwana
 $lib = Join-Path $dir 'lib'
 $wdir = Join-Path $dir 'widget'
 $tmp = Join-Path $dir 'pobieranie'
@@ -35,16 +34,8 @@ try {
   if (-not $noreg) { Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -like '*focusgrove-widget.ps1*' } |
     ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue } }
 
-  # 2. wtyczka do przegladarki
-  Say 'Pobieranie wtyczki...'
-  $zip = Join-Path $tmp 'ext.zip'; $new = Join-Path $tmp 'ext'
-  Get-Url ($base + 'focusgrove-extension.zip?t=' + $t) $zip
-  if (Test-Path $new) { Remove-Item -Recurse -Force $new }
-  Expand-Archive -Path $zip -DestinationPath $new -Force
-  if (-not (Test-Path (Join-Path $new 'manifest.json'))) { throw 'zla paczka wtyczki' }
-  New-Item -ItemType Directory -Force -Path $ext | Out-Null
-  robocopy $new $ext /MIR /R:2 /W:2 /NFL /NDL /NJH /NJS /NP | Out-Null
-  if ($LASTEXITCODE -ge 8) { throw "robocopy $LASTEXITCODE" }
+  # 2. wtyczka do przegladarki nie jest juz potrzebna - usun stary folder
+  if (Test-Path $ext) { Remove-Item -Recurse -Force $ext -ErrorAction SilentlyContinue }
 
   # 3. biblioteka WebView2 (okienko widzetu) - z NuGet, ze sprawdzeniem sumy kontrolnej
   if (-not ($prev -and $prev.lib -eq $WV2_VER -and (Test-Path (Join-Path $lib 'WebView2Loader.dll')))) {
@@ -95,26 +86,18 @@ try {
 
   }
 
-  @{ version = $v.version; ext = $v.ext; widget = $v.widget; lib = $WV2_VER; at = (Get-Date -Format s) } | ConvertTo-Json | Set-Content (Join-Path $dir 'installed.json') -Encoding UTF8
+  @{ version = $v.version; widget = $v.widget; lib = $WV2_VER; at = (Get-Date -Format s) } | ConvertTo-Json | Set-Content (Join-Path $dir 'installed.json') -Encoding UTF8
   Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
 
   # 9. uruchom widzet
   if (-not $noreg) { Start-Process conhost.exe -ArgumentList ('--headless ' + $ps + '"' + (Join-Path $wdir 'focusgrove-widget.ps1') + '"') -WindowStyle Hidden }
   if ($quiet) { return }
 
-  Set-Clipboard -Value $ext
   Write-Host ''
   Write-Host 'Gotowe!' -ForegroundColor Green
-  Write-Host ' - Widzet FocusGrove jest przy zegarze na pasku zadan (ikona drzewka; jesli jej nie widac, kliknij strzalke ^).'
+  Write-Host ' - FocusGrove jest przy zegarze na pasku zadan (ikona drzewka; jesli jej nie widac, kliknij strzalke ^).'
   Write-Host '   Uruchamia sie razem z Windows. Gdy wyjdzie aktualizacja, ikona dostanie kropke - kliknij, aby zainstalowac.'
-  Write-Host ' - Wtyczka do przegladarki jest w folderze:'
-  Write-Host "     $ext"
-  Write-Host '   (sciezka jest juz skopiowana - wystarczy Ctrl+V)'
-  Write-Host ''
-  Write-Host 'Wtyczka - ostatni krok w przegladarce (tylko raz):'
-  Write-Host '  1. Otworz chrome://extensions  (Brave: brave://extensions, Edge: edge://extensions)'
-  Write-Host '  2. Wlacz "Tryb dewelopera" (prawy gorny rog)'
-  Write-Host '  3. Kliknij "Zaladuj rozpakowane", wklej sciezke (Ctrl+V) w pasku adresu okna i wybierz folder'
+  Write-Host ' - Zaloguj sie tym samym kontem Google co na telefonie, a minutnik bedzie widoczny na wszystkich urzadzeniach.'
 } catch {
   Set-Content -Path (Join-Path $dir 'blad-instalacji.txt') -Value ((Get-Date -Format s) + ' ' + $_) -ErrorAction SilentlyContinue
   if (-not $quiet) { Write-Host ('Nie udalo sie: ' + $_) -ForegroundColor Red }

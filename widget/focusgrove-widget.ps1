@@ -122,7 +122,7 @@ function Test-Update([bool]$manual) {
   try {
     $v = Invoke-RestMethod -UseBasicParsing ($Base + 'version.json?t=' + [DateTimeOffset]::UtcNow.ToUnixTimeSeconds())
     $i = Get-Installed
-    $new = $i -and (($v.widget -and $v.widget -ne $i.widget) -or ($v.ext -and $v.ext -ne $i.ext))
+    $new = $i -and $v.widget -and $v.widget -ne $i.widget
     if ($new) {
       if (-not $script:update) {
         $script:update = $v

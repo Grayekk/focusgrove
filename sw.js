@@ -6,10 +6,10 @@
   Lista plików i skrót treści są wpisywane przy budowaniu.
 */
 'use strict';
-const VERSION = "1.3";
-const HASH = "ba322f2149e5";
+const VERSION = "1.4";
+const HASH = "f2a2c940849f";
 const APP = 'focusgrove-' + VERSION + '-' + HASH;
-const CORE = ["./","app.css","app.js","chunks/chunk-IARRMIU3.js","chunks/chunk-KGPWYNVS.js","chunks/chunk-W7FACE3E.js","chunks/cloud-impl-KOYVK76U.js","chunks/live-RD5WNGXZ.js","icons/apple-touch-icon.png","icons/icon-192.png","icons/icon-512.png","icons/icon-maskable-512.png","icons/icon.svg","icons/sc-25.png","icons/sc-60.png","icons/sc-calm.png","icons/sc-stats.png","licenses/LICENSE.txt","licenses/THIRD_PARTY_NOTICES.md","licenses/firebase-tslib.LICENSE.txt","licenses/idb.LICENSE.txt","manifest.webmanifest"];
+const CORE = ["./","app.css","app.js","chunks/chunk-4XHEXTJP.js","chunks/chunk-7GCP5KVY.js","chunks/chunk-EPFJLHX5.js","chunks/cloud-impl-2R42ZLCT.js","chunks/live-OMTWNKO7.js","icons/apple-touch-icon.png","icons/icon-192.png","icons/icon-512.png","icons/icon-maskable-512.png","icons/icon.svg","icons/sc-25.png","icons/sc-60.png","icons/sc-calm.png","icons/sc-stats.png","licenses/LICENSE.txt","licenses/THIRD_PARTY_NOTICES.md","licenses/firebase-tslib.LICENSE.txt","licenses/idb.LICENSE.txt","manifest.webmanifest"];
 
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
