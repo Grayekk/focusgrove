@@ -1,5 +1,5 @@
 # FocusGrove - instalacja od zera jedna komenda (Windows, bez uprawnien administratora):
-#   irm https://grayekk.github.io/focusgrove/instaluj.ps1 | iex
+#   powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://grayekk.github.io/focusgrove/instaluj.ps1 | iex"
 # Instaluje: widzet przy zegarze (uruchamia sie z Windows), wtyczke do przegladarki (folder do wczytania)
 # i obsluge logowania. Ten sam skrypt instaluje aktualizacje (widzet uruchamia go po kliknieciu "Zainstaluj").
 $ErrorActionPreference = 'Stop'
