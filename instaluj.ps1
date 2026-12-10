@@ -19,6 +19,11 @@ $tmp = Join-Path $dir 'pobieranie'
 $WV2_VER = '1.0.4370.26'
 $WV2_SHA = '1C0DACAC84B70109B3FD42F90C53A0BA942ABC3A87590D7A4E0CCD86E4A06CF4'
 function Say($m, $c = 'Gray') { if (-not $quiet) { Write-Host $m -ForegroundColor $c } }
+# postep dla okienka (animacja pobierania): "procent|krok", blad: "-1|opis"
+$prog = Join-Path $dir 'update-progress.txt'
+function Prog($p, $s) { if ($quiet) { try { [IO.File]::WriteAllText($prog, "$p|$s") } catch {} } }
+function Stop-Widget { Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -like '*focusgrove-widget.ps1*' } |
+    ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue } }
 function Get-Url($u, $out) { Invoke-WebRequest -UseBasicParsing ($u) -OutFile $out }
 $t = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
 
@@ -27,18 +32,22 @@ try {
   $prev = $null
   if (Test-Path (Join-Path $dir 'installed.json')) { $prev = Get-Content (Join-Path $dir 'installed.json') -Raw | ConvertFrom-Json }
   elseif (-not $env:FG_ROOT -and (Test-Path (Join-Path $old 'installed.json'))) { $prev = Get-Content (Join-Path $old 'installed.json') -Raw | ConvertFrom-Json; $prev.lib = '' }
+  Prog 5 'check'
   $v = Invoke-RestMethod -UseBasicParsing ($base + 'version.json?t=' + $t)
   Say ('FocusGrove v' + $v.version) 'Cyan'
+  Prog 12 'check'
 
-  # 1. zamknij dzialajacy widzet (zostanie uruchomiony ponownie na koncu)
-  if (-not $noreg) { Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -like '*focusgrove-widget.ps1*' } |
-    ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue } }
+  # 1. zamknij dzialajacy widzet (zostanie uruchomiony ponownie na koncu). Przy aktualizacji z okienka
+  #    dziala ono do konca (pokazuje postep) - chyba ze trzeba podmienic biblioteke WebView2 (jest wtedy zablokowana).
+  $needLib = -not ($prev -and $prev.lib -eq $WV2_VER -and (Test-Path (Join-Path $lib 'WebView2Loader.dll')))
+  $late = $quiet -and -not $needLib
+  if (-not $noreg -and -not $late) { Stop-Widget }
 
   # 2. wtyczka do przegladarki nie jest juz potrzebna - usun stary folder
   if (Test-Path $ext) { Remove-Item -Recurse -Force $ext -ErrorAction SilentlyContinue }
 
   # 3. biblioteka WebView2 (okienko widzetu) - z NuGet, ze sprawdzeniem sumy kontrolnej
-  if (-not ($prev -and $prev.lib -eq $WV2_VER -and (Test-Path (Join-Path $lib 'WebView2Loader.dll')))) {
+  if ($needLib) {
     Say 'Pobieranie silnika okienka (WebView2)...'
     $pkg = Join-Path $tmp 'wv2.zip'
     Get-Url ('https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/' + $WV2_VER + '/microsoft.web.webview2.' + $WV2_VER + '.nupkg') $pkg
@@ -60,9 +69,17 @@ try {
     Start-Process $bs -ArgumentList '/silent /install' -Wait
   }
 
-  # 5. widzet
+  # 5. widzet - najpierw do folderu tymczasowego, potem podmiana (dzialajacy widzet nie zobaczy polowy plikow)
   Say 'Pobieranie widzetu...'
-  foreach ($f in 'focusgrove-widget.ps1', 'deeplink.ps1', 'icon.png') { Get-Url ($base + 'widget/' + $f + '?t=' + $t) (Join-Path $wdir $f) }
+  $files = 'focusgrove-widget.ps1', 'deeplink.ps1', 'icon.png'
+  $n = 0
+  foreach ($f in $files) {
+    Prog (25 + [int](55 * $n / $files.Count)) 'download'
+    Get-Url ($base + 'widget/' + $f + '?t=' + $t) (Join-Path $tmp $f)
+    $n++
+  }
+  Prog 82 'install'
+  foreach ($f in $files) { Copy-Item (Join-Path $tmp $f) (Join-Path $wdir $f) -Force }
   $ps = 'powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File '
   $run = 'conhost.exe --headless ' + $ps + '"' + (Join-Path $wdir 'focusgrove-widget.ps1') + '"'
 
@@ -89,9 +106,15 @@ try {
   @{ version = $v.version; widget = $v.widget; lib = $WV2_VER; at = (Get-Date -Format s) } | ConvertTo-Json | Set-Content (Join-Path $dir 'installed.json') -Encoding UTF8
   Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
 
-  # 9. uruchom widzet
-  if (-not $noreg) { Start-Process conhost.exe -ArgumentList ('--headless ' + $ps + '"' + (Join-Path $wdir 'focusgrove-widget.ps1') + '"') -WindowStyle Hidden }
-  if ($quiet) { return }
+  # 9. uruchom widzet (po aktualizacji: okienko wraca na ekran z informacja "Zaktualizowano")
+  Prog 100 'done'
+  if (-not $noreg) {
+    if ($late) { Start-Sleep -Milliseconds 1600; Stop-Widget; Start-Sleep -Milliseconds 300 }
+    $arg = '--headless ' + $ps + '"' + (Join-Path $wdir 'focusgrove-widget.ps1') + '"'
+    if ($quiet) { $arg += ' -Updated' }
+    Start-Process conhost.exe -ArgumentList $arg -WindowStyle Hidden
+  }
+  if ($quiet) { Start-Sleep -Seconds 3; Remove-Item $prog -Force -ErrorAction SilentlyContinue; return }
 
   Write-Host ''
   Write-Host 'Gotowe!' -ForegroundColor Green
@@ -100,5 +123,6 @@ try {
   Write-Host ' - Zaloguj sie tym samym kontem Google co na telefonie, a minutnik bedzie widoczny na wszystkich urzadzeniach.'
 } catch {
   Set-Content -Path (Join-Path $dir 'blad-instalacji.txt') -Value ((Get-Date -Format s) + ' ' + $_) -ErrorAction SilentlyContinue
+  Prog -1 ([string]$_).Replace("`r", ' ').Replace("`n", ' ')
   if (-not $quiet) { Write-Host ('Nie udalo sie: ' + $_) -ForegroundColor Red }
 }

@@ -1,11 +1,12 @@
 ﻿# FocusGrove – widżet przy zegarze (zasobnik systemowy Windows).
 # Ikona w zasobniku; kliknięcie otwiera okienko nad paskiem zadań z aplikacją FocusGrove (to samo co we wtyczce).
 # Okienko to WebView2 (silnik Edge, wbudowany w Windows 11) ze stroną aplikacji – aplikacja aktualizuje się sama.
-# Sam widżet i wtyczka: gdy na stronie jest nowa wersja, ikona dostaje kropkę i dymek „Dostępna aktualizacja” –
-# kliknięcie instaluje ją (ten sam instalator co przy pierwszej instalacji).
+# Sam widżet: gdy na stronie jest nowa wersja, okienko pokazuje baner „Zainstaluj”, a ikona kropkę i dymek.
+# Instalacja idzie w tle (ten sam instalator co przy pierwszej instalacji), a postęp z pliku update-progress.txt
+# trafia do okienka jako animacja pobierania; potem okienko uruchamia się ponownie (-Updated).
 # Logowanie Google: w przeglądarce (Google nie pozwala logować się w osadzonym oknie), wynik wraca przez
 # link focusgrove://login z jednorazowym kodem.
-param([switch]$SelfTest, [string]$Shot = '')
+param([switch]$SelfTest, [string]$Shot = '', [switch]$Updated)
 
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -83,7 +84,7 @@ function Switch-Widget {
   if ($form.Visible) { Hide-Widget }
   elseif (((Get-Date) - $script:hiddenAt).TotalMilliseconds -gt 300) { Show-Widget }   # klik w ikonę zamknął je przed chwilą
 }
-$form.Add_Deactivate({ if (-not $SelfTest) { Hide-Widget } })
+$form.Add_Deactivate({ if (-not $SelfTest -and -not $script:updating) { Hide-Widget } })
 $form.Add_HandleCreated({
   $v = 2; [FG.Native]::DwmSetWindowAttribute($form.Handle, 33, [ref]$v, 4) | Out-Null   # zaokrąglone rogi (Windows 11)
 })
@@ -139,10 +140,39 @@ function Test-Update([bool]$manual) {
     if ($manual) { $ni.ShowBalloonTip(4000, 'FocusGrove', 'Nie udało się sprawdzić aktualizacji.', 'Warning') }
   }
 }
+$script:updating = $false
+$script:updStart = [DateTime]::MinValue
+$Prog = Join-Path $Root 'update-progress.txt'
+function Send-Page($obj) { if ($wv.CoreWebView2) { $wv.CoreWebView2.PostWebMessageAsJson(($obj | ConvertTo-Json -Compress)) } }
 function Install-Update {
-  $ni.ShowBalloonTip(4000, 'FocusGrove', 'Instaluję aktualizację…', 'Info')
+  if ($script:updating) { Show-Widget; return }
+  $script:updating = $true
+  $script:updStart = Get-Date
+  Remove-Item $Prog -Force -ErrorAction SilentlyContinue
+  Show-Widget
+  Send-Page @{ type = 'update-progress'; p = 1; step = 'check' }
+  $ni.Text = 'FocusGrove – aktualizacja…'
   $cmd = '$env:FG_UPDATE=''1''; irm ' + $Base + 'instaluj.ps1 | iex'
   Start-Process conhost.exe -ArgumentList @('--headless', 'powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', $cmd) -WindowStyle Hidden
+  $tProg.Start()
+}
+# postęp instalatora: „procent|krok” (krok błędu: -1|opis)
+function Read-Progress {
+  $line = $null
+  if (Test-Path $Prog) { try { $line = (Get-Content $Prog -Raw -ErrorAction Stop).Trim() } catch {} }
+  if ($line -match '^(-?\d+)\|(.*)$') {
+    $p = [int]$Matches[1]; $step = $Matches[2]
+    if ($p -lt 0) {
+      $tProg.Stop(); $script:updating = $false; $ni.Text = 'FocusGrove'
+      Write-Log ('aktualizacja: ' + $step)
+      Send-Page @{ type = 'update-progress'; p = -1; step = 'error'; msg = $step }
+      return
+    }
+    Send-Page @{ type = 'update-progress'; p = $p; step = $step }
+  } elseif (((Get-Date) - $script:updStart).TotalSeconds -gt 90) {
+    $tProg.Stop(); $script:updating = $false; $ni.Text = 'FocusGrove'
+    Send-Page @{ type = 'update-progress'; p = -1; step = 'error'; msg = 'timeout' }
+  }
 }
 
 # ===== Ikona w zasobniku i menu =====
@@ -184,7 +214,8 @@ $wv.Add_CoreWebView2InitializationCompleted({
   $core.Settings.AreDevToolsEnabled = $false
   # v2: strona zna skrót zainstalowanej wersji i może poprosić o instalację aktualizacji
   $inst = Get-Installed; $wh = ''; if ($inst -and $inst.widget) { $wh = [string]$inst.widget -replace '[^0-9a-f]', '' }
-  $core.AddScriptToExecuteOnDocumentCreatedAsync("window.__fgWidget = { v: 2, widget: '$wh' };") | Out-Null
+  $upd = if ($Updated) { 'true' } else { 'false' }
+  $core.AddScriptToExecuteOnDocumentCreatedAsync("window.__fgWidget = { v: 3, widget: '$wh', updated: $upd };") | Out-Null
   # linki i okienka – do zwykłej przeglądarki
   $core.Add_NewWindowRequested({ param($s2, $a) $a.Handled = $true; Open-Url $a.Uri })
   $core.Add_WebMessageReceived({
@@ -205,6 +236,7 @@ $wv.Add_CoreWebView2InitializationCompleted({
 # ===== Zegary: odbiór logowania (1 s), aktualizacje (co godzinę) =====
 $tDrop = New-Object System.Windows.Forms.Timer; $tDrop.Interval = 1000; $tDrop.Add_Tick({ Read-Drop }); $tDrop.Start()
 $tUpd = New-Object System.Windows.Forms.Timer; $tUpd.Interval = 60 * 60 * 1000; $tUpd.Add_Tick({ Test-Update $false }); $tUpd.Start()
+$tProg = New-Object System.Windows.Forms.Timer; $tProg.Interval = 250; $tProg.Add_Tick({ Read-Progress })
 $tFirst = New-Object System.Windows.Forms.Timer; $tFirst.Interval = 15000; $tFirst.Add_Tick({ $tFirst.Stop(); Test-Update $false }); $tFirst.Start()
 
 # Samotest: otwiera okienko, czeka na wczytanie strony, robi zrzut i kończy (bez ikony i bez zegarów).
@@ -230,6 +262,7 @@ if ($SelfTest) {
   Set-Place; $form.Show()
 } else {
   $ni.Visible = $true
+  if ($Updated) { Show-Widget }   # po aktualizacji okienko wraca na ekran
 }
 
 $wv.EnsureCoreWebView2Async($null) | Out-Null
