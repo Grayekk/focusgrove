@@ -6,8 +6,8 @@
   Lista plików i skrót treści są wpisywane przy budowaniu.
 */
 'use strict';
-const VERSION = "1.7";
-const HASH = "504525e216c4";
+const VERSION = "1.8";
+const HASH = "bdb2e8d0067f";
 const APP = 'focusgrove-' + VERSION + '-' + HASH;
 const CORE = ["./","app.css","app.js","chunks/chunk-4XHEXTJP.js","chunks/chunk-CILA2FZY.js","chunks/chunk-EPFJLHX5.js","chunks/cloud-impl-6BAZCACV.js","chunks/live-G72K4FGH.js","icons/apple-touch-icon.png","icons/icon-192.png","icons/icon-512.png","icons/icon-maskable-512.png","icons/icon.svg","icons/sc-25.png","icons/sc-60.png","icons/sc-calm.png","icons/sc-stats.png","licenses/LICENSE.txt","licenses/THIRD_PARTY_NOTICES.md","licenses/firebase-tslib.LICENSE.txt","licenses/idb.LICENSE.txt","manifest.webmanifest"];
 
