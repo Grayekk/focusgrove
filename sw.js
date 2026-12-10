@@ -7,9 +7,9 @@
 */
 'use strict';
 const VERSION = "1.0";
-const HASH = "d62b7beadb35";
+const HASH = "a33e286752c2";
 const APP = 'focusgrove-' + VERSION + '-' + HASH;
-const CORE = ["./","app.css","app.js","chunks/chunk-322JDJEN.js","chunks/chunk-LFXH2PT7.js","chunks/chunk-M5IDJZ2J.js","chunks/cloud-impl-LKYUBWBY.js","chunks/live-UPN6KUW3.js","icons/apple-touch-icon.png","icons/icon-192.png","icons/icon-512.png","icons/icon-maskable-512.png","icons/icon.svg","icons/sc-25.png","icons/sc-60.png","icons/sc-calm.png","icons/sc-stats.png","licenses/LICENSE.txt","licenses/THIRD_PARTY_NOTICES.md","licenses/firebase-tslib.LICENSE.txt","licenses/idb.LICENSE.txt","manifest.webmanifest"];
+const CORE = ["./","app.css","app.js","chunks/chunk-KCFG5JGY.js","chunks/chunk-Q6SQKYWT.js","chunks/chunk-ZINLRRTL.js","chunks/cloud-impl-NR34BILT.js","chunks/live-AYSRDFTC.js","icons/apple-touch-icon.png","icons/icon-192.png","icons/icon-512.png","icons/icon-maskable-512.png","icons/icon.svg","icons/sc-25.png","icons/sc-60.png","icons/sc-calm.png","icons/sc-stats.png","licenses/LICENSE.txt","licenses/THIRD_PARTY_NOTICES.md","licenses/firebase-tslib.LICENSE.txt","licenses/idb.LICENSE.txt","manifest.webmanifest"];
 
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
