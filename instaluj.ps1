@@ -9,7 +9,8 @@ $ProgressPreference = 'SilentlyContinue'
 $base = 'https://grayekk.github.io/focusgrove/'
 if ($env:FG_WIDGET_BASE) { $base = $env:FG_WIDGET_BASE }
 $quiet = $env:FG_UPDATE -eq '1'
-$dir = Join-Path $env:LOCALAPPDATA 'FocusGrove'
+$dir = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'FocusGrove'   # Dokumenty\FocusGrove
+$old = Join-Path $env:LOCALAPPDATA 'FocusGrove'                                   # poprzednie miejsce instalacji
 if ($env:FG_ROOT) { $dir = $env:FG_ROOT }        # tylko testy
 $noreg = $env:FG_NOREG -eq '1'                   # tylko testy: bez rejestru i bez uruchamiania
 $ext = Join-Path $dir 'extension'
@@ -26,6 +27,7 @@ try {
   New-Item -ItemType Directory -Force -Path $dir, $lib, $wdir, $tmp | Out-Null
   $prev = $null
   if (Test-Path (Join-Path $dir 'installed.json')) { $prev = Get-Content (Join-Path $dir 'installed.json') -Raw | ConvertFrom-Json }
+  elseif (-not $env:FG_ROOT -and (Test-Path (Join-Path $old 'installed.json'))) { $prev = Get-Content (Join-Path $old 'installed.json') -Raw | ConvertFrom-Json; $prev.lib = '' }
   $v = Invoke-RestMethod -UseBasicParsing ($base + 'version.json?t=' + $t)
   Say ('FocusGrove v' + $v.version) 'Cyan'
 
@@ -88,6 +90,8 @@ try {
   # 8. stare automatyczne aktualizacje z Harmonogramu zadan - teraz aktualizacje sa w widzecie
   Unregister-ScheduledTask -TaskName 'FocusGrove - aktualizacja wtyczki' -Confirm:$false -ErrorAction SilentlyContinue
   Remove-Item (Join-Path $dir 'aktualizacja.ps1') -Force -ErrorAction SilentlyContinue
+  # przeprowadzka z AppData do Dokumentow: stare pliki won (pamiec okienka widget-data zostaje w AppData)
+  if (Test-Path $old) { Get-ChildItem $old -Force | Where-Object { $_.Name -ne 'widget-data' } | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue }
 
   }
 

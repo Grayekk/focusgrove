@@ -10,7 +10,8 @@ param([switch]$SelfTest, [string]$Shot = '')
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$Root = Join-Path $env:LOCALAPPDATA 'FocusGrove'
+# folder instalacji (Dokumenty\FocusGrove) = folder nad tym skryptem
+$Root = Split-Path -Parent $PSScriptRoot
 if ($env:FG_ROOT) { $Root = $env:FG_ROOT }   # tylko testy
 $Lib = Join-Path $Root 'lib'
 $Base = 'https://grayekk.github.io/focusgrove/'
@@ -61,7 +62,7 @@ $form.BackColor = [System.Drawing.Color]::FromArgb(9, 16, 13)
 $wv = New-Object Microsoft.Web.WebView2.WinForms.WebView2
 $wv.Dock = 'Fill'
 $props = New-Object Microsoft.Web.WebView2.WinForms.CoreWebView2CreationProperties
-$props.UserDataFolder = Join-Path $Root 'widget-data'
+$props.UserDataFolder = Join-Path $env:LOCALAPPDATA 'FocusGrove\widget-data'   # pamięć podręczna okienka – poza Dokumentami
 try { $props.Language = (Get-Culture).Name } catch {}   # język z ustawień regionalnych Windows (np. pl-PL)
 $wv.CreationProperties = $props
 $form.Controls.Add($wv)
