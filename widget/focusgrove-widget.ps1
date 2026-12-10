@@ -182,7 +182,9 @@ $wv.Add_CoreWebView2InitializationCompleted({
   $core.Settings.AreDefaultContextMenusEnabled = $false
   $core.Settings.IsStatusBarEnabled = $false
   $core.Settings.AreDevToolsEnabled = $false
-  $core.AddScriptToExecuteOnDocumentCreatedAsync('window.__fgWidget = { v: 1 };') | Out-Null
+  # v2: strona zna skrót zainstalowanej wersji i może poprosić o instalację aktualizacji
+  $inst = Get-Installed; $wh = ''; if ($inst -and $inst.widget) { $wh = [string]$inst.widget -replace '[^0-9a-f]', '' }
+  $core.AddScriptToExecuteOnDocumentCreatedAsync("window.__fgWidget = { v: 2, widget: '$wh' };") | Out-Null
   # linki i okienka – do zwykłej przeglądarki
   $core.Add_NewWindowRequested({ param($s2, $a) $a.Handled = $true; Open-Url $a.Uri })
   $core.Add_WebMessageReceived({
@@ -194,6 +196,7 @@ $wv.Add_CoreWebView2InitializationCompleted({
       'login' { Start-Login }
       'hide' { Hide-Widget }
       'update' { Test-Update $true }
+      'install-update' { Install-Update }
     }
   })
   $core.Navigate($Base + '?widget=1')
